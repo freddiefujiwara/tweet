@@ -1,5 +1,5 @@
 // Pure helpers for the comment inbox: request payload building and
-// display-data conversion. DOM rendering lives in main.js; keeping
+// display-data conversion. DOM rendering lives in inboxView.js; keeping
 // this logic separate makes it unit-testable without a document.
 import { countText, MAX_LENGTH } from "./composer.js";
 
