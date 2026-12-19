@@ -56,6 +56,8 @@ import {
   mediaPreviewUrl,
 } from "./media.js";
 import { isStagingBuild, showStagingBanner } from "./staging-banner.js";
+import { registerWebMcpTools } from "./webmcp.js";
+import { buildTweetTools } from "./webmcpTools.js";
 
 if (isStagingBuild()) {
   showStagingBanner();
@@ -410,6 +412,24 @@ shareCopyBtn.addEventListener("click", async () => {
     if (shareUrlEl.value === url) shareCopyBtn.textContent = "URLをコピー";
   }, 2000);
 });
+
+// WebMCP: let an AI agent in the browser read the comment and DM
+// inboxes through the same list calls the page makes. Read-only (no
+// posting, replying or read-marking); does nothing in browsers
+// without WebMCP.
+registerWebMcpTools(
+  buildTweetTools({
+    isReady: () => Boolean(sessionToken || shareToken),
+    listComments: () =>
+      shareToken
+        ? listCommentsWithShare(CONFIG.GAS_ENDPOINT, shareToken)
+        : listCommentsWithSession(CONFIG.GAS_ENDPOINT, sessionToken),
+    listDms: () =>
+      shareToken
+        ? listDmsWithShare(CONFIG.GAS_ENDPOINT, shareToken)
+        : listDmsWithSession(CONFIG.GAS_ENDPOINT, sessionToken),
+  }),
+);
 
 window.addEventListener("load", () => {
   const tokenFromHash = parseShareToken(window.location.hash);
