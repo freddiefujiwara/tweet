@@ -9,6 +9,16 @@ A small web page to post to X (@freddiefujiwara). The backend is the `tweet-gas`
 - Type the text and press the post button. The page sends the ID token and the text to the tweet-gas web app.
 - After posting, the page shows the tweet URL and the text that the backend read back from X.
 
+## WebMCP tools (read-only)
+
+On browsers that support [WebMCP](https://developer.chrome.com/docs/ai/webmcp)
+(a Chrome origin trial; it needs the flag or an origin-trial token), the page registers these tools so an AI agent in the browser can read the inboxes without clicking. They use the page's own signed-in session (or share link). They do not post, reply, send DMs or mark DMs as read. In other browsers nothing happens (`src/webmcp.js`, `src/webmcpTools.js`).
+
+- `list_comments`: replies, mentions and quotes on my posts, newest first (filter: all / unreplied / replied).
+- `list_dm_conversations`: DM conversations with a preview and unread / needs-reply flags.
+- `get_dm_conversation`: the messages of one DM conversation.
+- `check_post_length`: counts a draft with the page's rule (max 280).
+
 ## Setup
 
 1. Set two values in `config.js`.
