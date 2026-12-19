@@ -58,6 +58,7 @@ import {
 import { isStagingBuild, showStagingBanner } from "./staging-banner.js";
 import { registerWebMcpTools } from "./webmcp.js";
 import { buildTweetTools } from "./webmcpTools.js";
+import { buildTweetWriteTools } from "./webmcpWriteTools.js";
 
 if (isStagingBuild()) {
   showStagingBanner();
@@ -376,15 +377,19 @@ async function issueShare() {
 shareIssueBtn.addEventListener("click", issueShare);
 shareReissueBtn.addEventListener("click", issueShare);
 
+function showShareRevoked() {
+  shareIssuedEl.hidden = true;
+  shareIssueRowEl.hidden = false;
+  shareUrlEl.value = "";
+  shareStatusEl.textContent = "リンクを無効化しました。";
+}
+
 shareRevokeBtn.addEventListener("click", async () => {
   shareStatusEl.textContent = "無効化しています…";
   try {
     const data = await shareActionWithSession(CONFIG.GAS_ENDPOINT, sessionToken, "revoke_share");
     if (data.ok) {
-      shareIssuedEl.hidden = true;
-      shareIssueRowEl.hidden = false;
-      shareUrlEl.value = "";
-      shareStatusEl.textContent = "リンクを無効化しました。";
+      showShareRevoked();
     } else {
       shareStatusEl.textContent = "無効化に失敗しました：" + data.error;
     }
@@ -414,9 +419,9 @@ shareCopyBtn.addEventListener("click", async () => {
 });
 
 // WebMCP: let an AI agent in the browser read the comment and DM
-// inboxes through the same list calls the page makes. Read-only (no
-// posting, replying or read-marking); does nothing in browsers
-// without WebMCP.
+// inboxes through the same list calls the page makes. These read
+// tools never post, reply or mark read; the write tools are below.
+// Nothing happens in browsers without WebMCP.
 registerWebMcpTools(
   buildTweetTools({
     isReady: () => Boolean(sessionToken || shareToken),
@@ -428,6 +433,67 @@ registerWebMcpTools(
       shareToken
         ? listDmsWithShare(CONFIG.GAS_ENDPOINT, shareToken)
         : listDmsWithSession(CONFIG.GAS_ENDPOINT, sessionToken),
+  }),
+);
+
+// The session WebMCP write tools act as: the owner session while it is
+// still the one saved on this device, or the share link while it is
+// still the one in the address bar and has not expired. null otherwise.
+// The tools only pass it back into the calls below; they never return it.
+function currentWebMcpSession() {
+  if (shareToken) {
+    if (parseShareToken(window.location.hash) !== shareToken) return null;
+    const left = shareSecondsLeft(shareExpiresAt, Date.now());
+    return left !== null && left > 0 ? { kind: "share", token: shareToken } : null;
+  }
+  if (sessionToken && loadSavedSessionToken() === sessionToken) {
+    return { kind: "owner", token: sessionToken };
+  }
+  return null;
+}
+
+// True while a reply box in that list has unsent text; reloading the
+// list would rebuild it and lose what is being typed.
+function hasUnsentText(listEl) {
+  return [...listEl.querySelectorAll("textarea")].some((el) => el.value.trim() !== "");
+}
+
+// WebMCP write tools: post, reply, send a DM, mark a DM read, revoke the
+// share link — the same calls the buttons above make. Outward actions
+// (they post on X or send DMs) and say so in their descriptions.
+registerWebMcpTools(
+  buildTweetWriteTools({
+    currentSession: currentWebMcpSession,
+    post: (s, text, media) => {
+      const options = media.length ? { media } : undefined;
+      return s.kind === "share"
+        ? postTweetWithShare(CONFIG.GAS_ENDPOINT, s.token, text, options)
+        : postTweetWithSession(CONFIG.GAS_ENDPOINT, s.token, text, options);
+    },
+    replyComment: (s, commentId, text, asQuote) =>
+      s.kind === "share"
+        ? replyCommentWithShare(CONFIG.GAS_ENDPOINT, s.token, commentId, text, { asQuote })
+        : replyCommentWithSession(CONFIG.GAS_ENDPOINT, s.token, commentId, text, { asQuote }),
+    listDms: (s) =>
+      s.kind === "share"
+        ? listDmsWithShare(CONFIG.GAS_ENDPOINT, s.token)
+        : listDmsWithSession(CONFIG.GAS_ENDPOINT, s.token),
+    markDmRead: (s, conversationId, eventId) =>
+      s.kind === "share"
+        ? markDmReadWithShare(CONFIG.GAS_ENDPOINT, s.token, conversationId, eventId)
+        : markDmReadWithSession(CONFIG.GAS_ENDPOINT, s.token, conversationId, eventId),
+    replyDm: (s, conversationId, text) =>
+      s.kind === "share"
+        ? replyDmWithShare(CONFIG.GAS_ENDPOINT, s.token, conversationId, text)
+        : replyDmWithSession(CONFIG.GAS_ENDPOINT, s.token, conversationId, text),
+    revokeShare: (s) => shareActionWithSession(CONFIG.GAS_ENDPOINT, s.token, "revoke_share"),
+    refreshComments: () => {
+      if (!hasUnsentText(inboxListEl)) loadComments();
+    },
+    refreshDms: () => {
+      if (!hasUnsentText(dmListEl)) loadDms();
+    },
+    showShareRevoked,
   }),
 );
 

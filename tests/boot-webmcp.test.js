@@ -9,7 +9,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 describe("boot WebMCP registration", () => {
-  it("registers the read-only tools at startup and uses the saved session", async () => {
+  it("registers the read and write tools at startup and uses the saved session", async () => {
     document.documentElement.innerHTML = html
       .replace(/<script[\s\S]*?<\/script>/g, "")
       .replace(/<!doctype html>/i, "");
@@ -25,6 +25,11 @@ describe("boot WebMCP registration", () => {
       "list_dm_conversations",
       "get_dm_conversation",
       "check_post_length",
+      "post_to_x",
+      "reply_to_comment",
+      "send_dm_reply",
+      "mark_dm_read",
+      "revoke_share_link",
     ]);
     expect((await registered[0].execute({})).error).toMatch(/Not signed in/);
 
